@@ -50,6 +50,7 @@ cargo run --release -- photo.png -o art.txt
 | `-f, --full` | One character per horizontal pixel, up to 2000. Cannot be combined with `--width`. |
 | `-c, --color` | Enable color. |
 | `-l, --light` | Use on light-background terminals (the default assumes a dark background). |
+| `-d, --dark` | HTML with a black background, best for photos. Cannot be combined with `--light`. |
 | `-r, --remove-bg` | Remove the solid background, starting from the image edges. |
 | `-t, --tolerance <N>` | How much a pixel may differ from the background color and still be removed (0–255, default 20). |
 | `-h, --help` | Show help. |
@@ -59,7 +60,7 @@ cargo run --release -- photo.png -o art.txt
 
 - For detailed results in a terminal, zoom out (`Ctrl` and `-`) and increase `--width`.
 - Text files saved with `--color` contain ANSI codes. View them with `cat art.txt`.
-- HTML output always uses a white background.
+- HTML is white by default (best for drawings). For photos use `-d -c` and leave out `-r`.
 
 ## Tests
 
