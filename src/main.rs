@@ -9,7 +9,7 @@ use image::{imageops::FilterType, RgbaImage};
 /// The white space is reserved for the background, which has been removed.
 const DENSITY: &[u8] = b".:-=+*#%@";
 
-/// Convert image to ASCII art.
+/// Convert an image to ASCII art.
 #[derive(Parser)]
 #[command(version, about)]
 struct Args {
@@ -50,13 +50,17 @@ struct Args {
     tolerance: u8,
 }
 
-/// Grid size for characters. Characters are roughly twice as tall as they are wide, so height is halved.
+/// Grid size for characters.
+/// Characters are roughly twice as tall as they are wide,
+/// so height is divided by the cell aspect ratio.
 fn grid_size(img_w: u32, img_h: u32, max_w: u32, aspect: f64) -> (u32, u32) {
     let w = max_w.min(img_w).max(1);
     let h = (img_h as f64 * w as f64 / img_w as f64 / aspect).round() as u32;
     (w, h.max(1))
 }
 
+/// Pick a character by perceived brightness (Rec. 709),
+/// inverting it when light is true so darker pixels get bolder characters.
 fn pick_char(r: u8, g: u8, b: u8, light: bool) -> char {
     // Luminance according to human perception (Rec. 709)
     let mut luma = 0.2126 * r as f32 + 0.7152 * g as f32 + 0.0722 * b as f32;
@@ -174,7 +178,8 @@ fn to_html(ansi: &str, dark: bool) -> String {
     out
 }
 
-/// Main logic: read image, optionally remove background, resize, render to text or HTML, write output.
+/// Main logic: read image, optionally remove background,
+/// resize, render to text or HTML, write output.
 fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     let mut img = image::open(&args.input)
         .map_err(|e| format!("could not read {}: {e}", args.input.display()))?
@@ -195,7 +200,7 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
         None if html => 800,
         None => 100,
     };
-    // A crossword cell in HTML is 0.6em wide and 1em high
+    // A character cell in HTML is 0.6em wide and 1em high
     let aspect = if html { 5.0 / 3.0 } else { 2.0 };
     let (w, h) = grid_size(img.width(), img.height(), max_w, aspect);
     // Lanczos3 preserves fine details (such as thin lines or whiskers) better when downscaling
