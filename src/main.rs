@@ -36,6 +36,11 @@ struct Args {
     #[arg(short, long)]
     light: bool,
 
+    /// HTML file with a black background, suitable for photographs.
+    /// The default is a white background, which is suitable for drawings/paintings
+    #[arg(short, long, conflicts_with = "light")]
+    dark: bool,
+
     /// Remove uniform background (scan from image border inward)
     #[arg(short, long)]
     remove_bg: bool,
@@ -126,12 +131,13 @@ fn render(img: &RgbaImage, color: bool, light: bool) -> String {
     out
 }
 
-/// Wrap the results in an HTML page with a white background and very small text.
-fn to_html(ansi: &str) -> String {
+/// Wrap the results in an HTML page and very small text.
+fn to_html(ansi: &str, dark: bool) -> String {
     let body = ansi.replace('&', "&amp;").replace('<', "&lt;");
-    let mut out = String::from(
-        "<!doctype html><meta charset=\"utf-8\"><body style=\"margin:0;background:#fff;color:#000\">\
-         <pre style=\"font:bold 4px/4px 'Courier New',monospace\">",
+    let (paper, ink) = if dark { ("#000", "#ddd") } else { ("#fff", "#000") };
+    let mut out = format!(
+        "<!doctype html><meta charset=\"utf-8\"><body style=\"margin:0;background:{paper};color:{ink}\">\
+         <pre style=\"font:bold 4px/4px 'Courier New',monospace\">"
     );
     // Convert ANSI color codes into colored <b> tags
     let mut open = false;
@@ -150,7 +156,19 @@ fn to_html(ansi: &str) -> String {
             let _ = write!(out, "<b style=\"color:rgb({rgb})\">");
             open = true;
         }
-        out.push_str(text);
+        // For colored text on a black background:
+        // since the color already conveys brightness,
+        // use only bold characters for a smooth appearance.
+        if dark && open {
+            for (j, c) in text.chars().enumerate() {
+                out.push(match c {
+                    ' ' | '\n' => c,
+                    _ => ['@', '#', 'W', '8', 'B'][(i + j) % 5],
+                });
+            }
+        } else {
+            out.push_str(text);
+        }
     }
     out.push_str("</pre>\n");
     out
@@ -183,16 +201,18 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     // Lanczos3 preserves fine details (such as thin lines or whiskers) better when downscaling
     let mut small = image::imageops::resize(&img, w, h, FilterType::Lanczos3);
     // On a white background, very faint, thin gray lines: darken using gamma (white remains white)
+    // On a black background, the opposite: brighten colors to fill gaps between characters
+    let gamma = if args.dark { 0.55 } else { 2.2 };
     if html {
         for px in small.pixels_mut() {
             for c in &mut px.0[..3] {
-                *c = (255.0 * (*c as f32 / 255.0).powf(2.2)).round() as u8;
+                *c = (255.0 * (*c as f32 / 255.0).powf(gamma)).round() as u8;
             }
         }
     }
-    let mut text = render(&small, args.color, args.light || html);
+    let mut text = render(&small, args.color, args.light || (html && !args.dark));
     if html {
-        text = to_html(&text);
+        text = to_html(&text, args.dark);
     }
 
     match args.output {
